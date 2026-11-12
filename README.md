@@ -31,8 +31,9 @@ e entram nela. O que importa é **manter a pasta `projeto_sinan_ia` inteira**: n
 `config_projeto.py` e `tests/` juntos.
 
 - **Jupyter / VS Code:** descompacte o zip e abra os notebooks de dentro de `projeto_sinan_ia`.
-- **Colab:** a pasta fica em `MeuDrive/projeto_sinan_ia`. Rode `00_colab.ipynb` uma vez por sessão
-  (monta o Drive, instala dependências, roda os testes) e depois 01 → 05. Use ambiente de CPU.
+- **Colab:** a pasta fica em `MeuDrive/projeto_sinan_ia`. Cada notebook roda num ambiente próprio, então
+  cada um monta o Drive na primeira célula (o Colab pede autorização). `00_colab.ipynb` é uma verificação
+  opcional; depois rode 01 → 05. Use ambiente de CPU.
 
   Os dados baixados e os resultados ficam no Drive, então sobrevivem ao fim da sessão do Colab.
 
