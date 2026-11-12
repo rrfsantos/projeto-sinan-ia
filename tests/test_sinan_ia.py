@@ -265,7 +265,8 @@ def test_limiar_sensibilidade():
 @pytest.mark.parametrize("modelo", s.MODELOS)
 @pytest.mark.parametrize("repr_", s.REPRESENTACOES)
 def test_todos_modelos_treinam(ambiente, modelo, repr_):
-    tr = s.carregar_particao(ambiente["reg"], "treino").sample(3000, random_state=0)
+    tr = s.carregar_particao(ambiente["reg"], "treino")
+    tr = tr.sample(min(3000, len(tr)), random_state=0)
     cols = s.atributos_disponiveis("B1_atendimento", ambiente["vazias"])
     est = s.construir_modelo(modelo, next(iter(__import__("sklearn.model_selection", fromlist=["x"])
                                                .ParameterSampler(s.espacos_busca()[modelo], 1, random_state=0))),
@@ -572,3 +573,17 @@ def test_metricas_subgrupos_com_idade_e_sexo_ausentes(ambiente):
     n_sexo = sub.query("variavel == 'sexo'")
     assert set(n_sexo.subgrupo) == {"masculino", "feminino"}
     assert n_sexo.obitos.sum() == te.loc[te.sexo_masc.notna(), "obito"].sum()
+
+
+@pytest.mark.modelos
+def test_calibracao_separacao_perfeita_nao_explode():
+    y = np.array([0] * 500 + [1] * 50)
+    p = np.where(y == 1, 0.999999, 1e-7)
+    citl, incl = s.calibracao_logistica(y, p, np.ones(len(y)))
+    assert (np.isnan(incl) or abs(incl) < 50) and (np.isnan(citl) or abs(citl) < 50)
+
+
+@pytest.mark.dados
+def test_base_sintetica_tem_idade_e_sexo_ausentes(ambiente):
+    c = ambiente["coorte"]
+    assert 0 < c.idade_anos.isna().mean() < 0.1 and 0 < c.sexo_masc.isna().mean() < 0.1

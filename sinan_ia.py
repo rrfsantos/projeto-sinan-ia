@@ -1150,7 +1150,10 @@ def calibracao_logistica(y, p, w, iteracoes=50):
         beta += passo
         if np.max(np.abs(passo)) < 1e-10:
             break
-    return float(a), float(beta[1])
+    citl, incl = float(a), float(beta[1])
+    # separação quase perfeita (ex.: B2 contaminado) faz Newton divergir: reporta NaN em vez de lixo
+    return (citl if np.isfinite(citl) and abs(citl) < 50 else np.nan,
+            incl if np.isfinite(incl) and abs(incl) < 50 else np.nan)
 
 
 def metricas(y, p, w):
@@ -1255,6 +1258,11 @@ def gerar_base_sintetica(caminho, n=300_000, semente=7, ano=2024):
              "NU_IDADE_N": (4000 + idade.astype(int)).astype(str), "CS_SEXO": sexo}
     gest = np.where((sexo == "F") & (idade > 15) & (idade < 45), rng.choice([1, 2, 3, 5], n, p=[.03, .03, .03, .91]), 6)
     dados["CS_GESTANT"] = gest.astype(str)
+    # ausências como na base real: idade, sexo e gestação às vezes em branco
+    for col, frac in [("NU_IDADE_N", 0.03), ("CS_SEXO", 0.01), ("CS_GESTANT", 0.05)]:
+        v = np.asarray(dados[col], dtype=object).copy()
+        v[rng.random(n) < frac] = None
+        dados[col] = v
     logit = -6.1 + 0.045 * (idade - 35)
     b = {}
     for c, prev, coef in [("FEBRE", .85, 0), ("MIALGIA", .75, 0), ("CEFALEIA", .75, -.2), ("EXANTEMA", .2, -.3),
