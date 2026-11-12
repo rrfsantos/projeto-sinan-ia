@@ -102,7 +102,7 @@ def test_nenhum_atributo_proibido():
 
 @pytest.mark.dados
 def test_conjuntos_aninhados():
-    b0, b1, b2 = (set(s.CONJUNTOS[k]) for k in ["B0_demografia", "B1_atendimento", "B2_com_alarme"])
+    b0, b1, b2 = (set(s.CONJUNTOS[k]) for k in ["B0_demografia", "B1_atendimento", "B2_retrospectivo"])
     assert b0 < b1 < b2 and b2 - b1 == set(s.ALARME)
 
 
@@ -279,12 +279,12 @@ def test_todos_modelos_treinam(ambiente, modelo, repr_):
 def test_executar_condicao_cache_e_sinal(ambiente):
     reg = ambiente["reg"]
     tr, va = s.carregar_particao(reg, "treino"), s.carregar_particao(reg, "validacao")
-    cols = s.atributos_disponiveis("B2_com_alarme", ambiente["vazias"])
-    l1 = s.executar_condicao(reg, "T", "logistica", "B2_com_alarme", "indicadores", 0, tr, va, cols)
-    l2 = s.executar_condicao(reg, "T", "logistica", "B2_com_alarme", "indicadores", 0, tr, va, cols)
+    cols = s.atributos_disponiveis("B2_retrospectivo", ambiente["vazias"])
+    l1 = s.executar_condicao(reg, "T", "logistica", "B2_retrospectivo", "indicadores", 0, tr, va, cols)
+    l2 = s.executar_condicao(reg, "T", "logistica", "B2_retrospectivo", "indicadores", 0, tr, va, cols)
     assert l1["chave"] == l2["chave"] and (reg.resultados().chave == l1["chave"]).sum() == 1
     assert l1["val_auc"] > 0.7, "base sintética tem sinal forte"
-    perm = s.executar_condicao(reg, "T", "logistica", "B2_com_alarme", "indicadores", 0, tr, va, cols,
+    perm = s.executar_condicao(reg, "T", "logistica", "B2_retrospectivo", "indicadores", 0, tr, va, cols,
                                embaralhar_rotulos=True)
     # Com rótulos embaralhados a AUC de validação NÃO fica exatamente em 0,5: escolher a melhor
     # configuração pela validação infla a métrica (por isso o teste é reservado). Exigimos só
@@ -495,3 +495,68 @@ def test_execucao_com_params_fixos_e_razao(ambiente):
         assert abs(linha["val_risco_medio_previsto_%"] - linha["val_prevalencia_observada_%"]) < \
             0.5 * linha["val_prevalencia_observada_%"]
     assert l["val_ece_bruta"] > l["val_ece"], "1:1 sem correção deve estar bem mais descalibrado"
+
+
+# --------------------------------------------------------------------------- auditoria pós-relatório
+@pytest.mark.modelos
+def test_calibracao_logistica():
+    rng = np.random.default_rng(11)
+    n = 300_000
+    lp = rng.normal(-5, 1.5, n)
+    p = 1 / (1 + np.exp(-lp))
+    y = (rng.random(n) < p).astype(int)
+    w = np.ones(n)
+    citl, incl = s.calibracao_logistica(y, p, w)
+    assert abs(citl) < 0.05 and abs(incl - 1) < 0.05
+    p_extremo = 1 / (1 + np.exp(-(2 * lp + 5)))          # previsões extremas demais -> inclinação < 1
+    assert s.calibracao_logistica(y, p_extremo, w)[1] < 0.6
+    p_baixo = 1 / (1 + np.exp(-(lp - 1)))                  # subestima -> CITL > 0
+    assert abs(s.calibracao_logistica(y, p_baixo, w)[0] - 1) < 0.05
+
+
+@pytest.mark.modelos
+def test_metricas_trazem_calibracao():
+    rng = np.random.default_rng(1)
+    y, p = rng.integers(0, 2, 2000), rng.random(2000)
+    m = s.metricas(y, p, np.ones(2000))
+    assert {"calib_in_the_large", "inclinacao_calibracao"} <= set(m)
+
+
+@pytest.mark.dados
+def test_ausencia_alarme_por_classificacao(ambiente):
+    tab = s.ausencia_por_classificacao(ambiente["pq"], ambiente["cfg"]).set_index("campo")
+    alrm = tab.loc[s.ALARME]
+    assert (alrm["ausente_%_classe_10"] == 100).all(), "regra do dicionário: ALRM_* vazios se CLASSI_FIN=10"
+    assert (alrm["ausente_%_classe_12"] < 60).all()
+    sint = tab.loc[s.SINTOMAS]
+    assert (sint["ausente_%_classe_10"] < 60).all(), "sintomas são obrigatórios em todas as classes"
+
+
+@pytest.mark.dados
+def test_b2_vaza_classificacao_na_coorte(ambiente):
+    c = ambiente["coorte"]
+    assert c.loc[c.classi_fin == 10, s.ALARME].isna().all().all()
+
+
+@pytest.mark.dados
+def test_incluidos_excluidos(ambiente):
+    comp = s.comparar_incluidos_excluidos(ambiente["pq"], ambiente["cfg"], "sinan")
+    assert "incluido (evolucao 1/2)" in set(comp.grupo) and comp.n.sum() > ambiente["fluxo"]["incluidos"]
+    assert {"idade_media", "masculino_%", "sintomas_ausentes_%"} <= set(comp.columns)
+    inc = comp.set_index("grupo").loc["incluido (evolucao 1/2)", "n"]
+    assert inc == ambiente["fluxo"]["incluidos"] + ambiente["fluxo"]["sem_data"]
+
+
+@pytest.mark.avaliacao
+def test_metricas_subgrupos(ambiente):
+    te = ambiente["amostras"].query("particao == 'teste'")
+    p = np.clip(te.obito * 0.3 + np.random.default_rng(0).random(len(te)) * 0.5, 0, 1)
+    sub = s.metricas_subgrupos(te, p, B=20)
+    assert set(sub.variavel) == {"sexo", "faixa_etaria", "trimestre"}
+    assert (sub.dropna(subset=["auc"]).auc > 0.5).all()
+
+
+@pytest.mark.dados
+def test_versoes_registradas(ambiente):
+    cfg_json = json.loads((ambiente["reg"].pasta / "config.json").read_text())
+    assert cfg_json["ambiente"]["scikit-learn"] and cfg_json["ambiente"]["python"]

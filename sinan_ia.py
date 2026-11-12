@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-VERSAO_CODIGO = "1.3.0"  # mude ao alterar a lógica: gera novo identificador de experimento
+VERSAO_CODIGO = "1.4.0"  # mude ao alterar a lógica: gera novo identificador de experimento
 
 # ---------------------------------------------------------------------------
 # 1. Esquema (nomes canônicos: maiúsculos e SEM acento)
@@ -56,10 +56,13 @@ PROIBIDAS = set(GRAVIDADE) | {
 # Atributos já codificados (nomes usados pelos modelos)
 DEMOGRAFIA = ["idade_anos", "sexo_masc"]
 CONJUNTOS = {
-    # H1: o que se sabe em cada momento
+    # H1: demografia × dados potencialmente disponíveis no atendimento
     "B0_demografia": DEMOGRAFIA,
     "B1_atendimento": DEMOGRAFIA + ["gestante"] + SINTOMAS + COMORBIDADES,
-    "B2_com_alarme": DEMOGRAFIA + ["gestante"] + SINTOMAS + COMORBIDADES + ALARME,
+    # B2 é RETROSPECTIVO e CONTAMINADO: pelo dicionário (campo 68), os ALRM_* só são habilitados se
+    # CLASSI_FIN = 11 ou 12, então sua presença/ausência revela a classificação final. Não entra em
+    # contrastes preditivos; é reportado à parte, como demonstração do vazamento.
+    "B2_retrospectivo": DEMOGRAFIA + ["gestante"] + SINTOMAS + COMORBIDADES + ALARME,
     # Controle: idade sozinha
     "C_so_idade": ["idade_anos"],
 }
@@ -160,6 +163,19 @@ def impressao_dados(cfg):
     return sorted((impressao_arquivo(a) for a in cfg.arquivos), key=lambda d: d["sha256_parcial"])
 
 
+def versoes_ambiente() -> dict:
+    """Versões efetivamente usadas (registradas em config.json; não entram no identificador)."""
+    import platform
+    import importlib.metadata as md
+    v = {"python": platform.python_version()}
+    for pkg in ["numpy", "pandas", "scikit-learn", "scipy", "pyarrow", "xgboost", "joblib"]:
+        try:
+            v[pkg] = md.version(pkg)
+        except md.PackageNotFoundError:
+            v[pkg] = None
+    return v
+
+
 def implementacao_gb():
     try:
         import xgboost  # noqa: F401
@@ -193,9 +209,16 @@ class Registro:
                 raise RuntimeError(
                     f"config.json em {self.pasta} diverge da configuração atual. "
                     "Não reaproveite resultados: apague a pasta ou restaure a configuração.")
+            atuais = versoes_ambiente()
+            difs = {k: (gravado.get("ambiente", {}).get(k), v) for k, v in atuais.items()
+                    if gravado.get("ambiente", {}).get(k) != v}
+            if difs:
+                warnings.warn(f"Versões diferentes das do início do experimento: {difs}. "
+                              "Resultados podem variar levemente; registre isso no relatório.")
         else:
             arq.write_text(json.dumps({"payload": self.payload, "exp_id": self.exp_id,
                                        "sha256_modulo": _sha256_arquivo(__file__),
+                                       "ambiente": versoes_ambiente(),
                                        "criado_em": time.strftime("%Y-%m-%d %H:%M:%S")},
                                       indent=2, ensure_ascii=False))
 
@@ -674,7 +697,7 @@ def construir_coorte(caminho_parquet, cfg: Config):
     fluxo["incluidos"] = int(len(coorte))
     fluxo["obitos_incluidos"] = int(coorte["obito"].sum())
     fluxo["curas_incluidas"] = int((coorte["obito"] == 0).sum())
-    colunas_vazias = [c for c in CONJUNTOS["B2_com_alarme"] if coorte[c].isna().all()]
+    colunas_vazias = [c for c in CONJUNTOS["B2_retrospectivo"] if coorte[c].isna().all()]
     return coorte, fluxo, formato_idade, colunas_vazias
 
 
@@ -695,6 +718,115 @@ def ausencia_por_classe(df: pd.DataFrame, colunas) -> pd.DataFrame:
                        "diferenca_pp": 100 * (p1 - p0), "ic95_inf_pp": 100 * (p1 - p0 - 1.96 * ep),
                        "ic95_sup_pp": 100 * (p1 - p0 + 1.96 * ep)})
     return pd.DataFrame(linhas).sort_values("diferenca_pp", ascending=False, key=abs)
+
+
+def ausencia_por_classificacao(caminho_parquet, cfg: Config) -> pd.DataFrame:
+    """% de campos ausentes por CLASSI_FIN (10, 11, 12), em toda a base. Documenta o vazamento do B2:
+    pelo dicionário, ALRM_* só existem para 11/12. Sintomas e comorbidades deveriam ser parecidos."""
+    cols = SINTOMAS + COMORBIDADES + ALARME
+    n, aus = {}, {}
+    for lote in iterar_parquet(caminho_parquet, cfg.tamanho_lote):
+        cla = codificar_inteiro(lote["CLASSI_FIN"])
+        for k in (10, 11, 12, 13):
+            sel = (cla == k).fillna(False).to_numpy(bool)
+            if not sel.any():
+                continue
+            n[k] = n.get(k, 0) + int(sel.sum())
+            for c in cols:
+                v = int(codificar_sim_nao(lote.loc[sel, c]).isna().sum()) if c in lote else int(sel.sum())
+                aus[(c, k)] = aus.get((c, k), 0) + v
+    linhas = []
+    for c in cols:
+        linha = {"campo": c, "grupo": "alarme" if c in ALARME else ("sintoma" if c in SINTOMAS else "comorbidade")}
+        for k in sorted(n):
+            linha[f"ausente_%_classe_{k}"] = 100 * aus[(c, k)] / n[k]
+        linhas.append(linha)
+    tab = pd.DataFrame(linhas)
+    tab.attrs["n_por_classe"] = n
+    return tab
+
+
+def comparar_incluidos_excluidos(caminho_parquet, cfg: Config, formato_idade) -> pd.DataFrame:
+    """Casos da coorte (CLASSI_FIN da coorte) incluídos × excluídos por motivo de evolução.
+    Mostra se a exclusão de desfechos ausentes/ignorados seleciona um perfil diferente."""
+    rotulos = {1: 0, 2: 1} | ({4: 1} if cfg.evolucao4_como_obito else {})
+    acc = {}
+    def grupo_de(e):
+        return np.select([e.isin(list(rotulos)).fillna(False).to_numpy(bool), (e == 3).fillna(False).to_numpy(bool),
+                          (e == 4).fillna(False).to_numpy(bool)],
+                         ["incluido (evolucao 1/2)", "excluido: 3 (outras causas)", "excluido: 4 (em investigacao)"],
+                         "excluido: 9/0/ausente")
+    for lote in iterar_parquet(caminho_parquet, cfg.tamanho_lote):
+        cla = codificar_inteiro(lote["CLASSI_FIN"])
+        sel = cla.isin(cfg.classes_coorte).fillna(False).to_numpy(bool)
+        sub = lote.loc[sel]
+        if sub.empty:
+            continue
+        g = grupo_de(codificar_inteiro(sub["EVOLUCAO"]))
+        feats = pd.DataFrame({"grupo": g}, index=sub.index)
+        feats["idade_anos"] = decodificar_idade(sub["NU_IDADE_N"], formato_idade) if "NU_IDADE_N" in sub else np.nan
+        feats["sexo_masc"] = codificar_sexo(sub["CS_SEXO"]) if "CS_SEXO" in sub else np.nan
+        d = codificar_data(sub["DT_SIN_PRI"]) if "DT_SIN_PRI" in sub else pd.Series(pd.NaT, index=sub.index)
+        feats["ano"] = d.dt.year
+        for c in COMORBIDADES:
+            feats[c] = codificar_sim_nao(sub[c]) if c in sub else np.nan
+        feats["sintomas_ausentes_%"] = np.mean([codificar_sim_nao(sub[c]).isna() for c in SINTOMAS if c in sub], axis=0) * 100
+        for gname, bloco in feats.groupby("grupo"):
+            a = acc.setdefault(gname, {"n": 0, "soma": {}, "cont": {}, "anos": {}})
+            a["n"] += len(bloco)
+            for c in ["idade_anos", "sexo_masc", "sintomas_ausentes_%"] + COMORBIDADES:
+                v = bloco[c].astype(float)
+                a["soma"][c] = a["soma"].get(c, 0.0) + float(v.sum(skipna=True))
+                a["cont"][c] = a["cont"].get(c, 0) + int(v.notna().sum())
+            for ano, q in bloco["ano"].value_counts().items():
+                a["anos"][int(ano)] = a["anos"].get(int(ano), 0) + int(q)
+    linhas = []
+    for gname, a in sorted(acc.items()):
+        linha = {"grupo": gname, "n": a["n"]}
+        for c in ["idade_anos", "sexo_masc", "sintomas_ausentes_%"] + COMORBIDADES:
+            m = a["soma"][c] / a["cont"][c] if a["cont"][c] else np.nan
+            nome = {"idade_anos": "idade_media", "sexo_masc": "masculino_%",
+                    "sintomas_ausentes_%": "sintomas_ausentes_%"}.get(c, f"{c}_%")
+            linha[nome] = m if c in ("idade_anos", "sintomas_ausentes_%") else 100 * m
+        tot = sum(a["anos"].values())
+        for ano in sorted(a["anos"]):
+            linha[f"ano_{ano}_%"] = 100 * a["anos"][ano] / tot
+        linhas.append(linha)
+    return pd.DataFrame(linhas)
+
+
+def metricas_subgrupos(df: pd.DataFrame, p, B=500, semente=0, min_eventos=10) -> pd.DataFrame:
+    """AUC (IC 95% bootstrap), calibração e risco médio por sexo, faixa etária e trimestre.
+    Subgrupos com menos de `min_eventos` óbitos ou curas ficam sem AUC."""
+    from sklearn.metrics import roc_auc_score
+    y, w, p = df["obito"].to_numpy(), df["peso"].to_numpy(float), np.asarray(p, float)
+    grupos = {
+        "sexo": df["sexo_masc"].map({1.0: "masculino", 0.0: "feminino"}),
+        "faixa_etaria": pd.cut(df["idade_anos"], [-0.1, 19.999, 39.999, 59.999, 79.999, 200],
+                               labels=["0-19", "20-39", "40-59", "60-79", "80+"]).astype("string"),
+        "trimestre": df["data_ref"].dt.to_period("Q").astype("string"),
+    }
+    rng = np.random.default_rng(semente)
+    linhas = []
+    for var, rot in grupos.items():
+        for valor in rot.dropna().unique():
+            m = (rot == valor).to_numpy(bool)
+            yy, ww, pp = y[m], w[m], p[m]
+            n1, n0 = int((yy == 1).sum()), int((yy == 0).sum())
+            linha = {"variavel": var, "subgrupo": str(valor), "obitos": n1, "curas_amostra": n0,
+                     "prevalencia_%": 100 * np.average(yy, weights=ww) if len(yy) else np.nan,
+                     "risco_medio_previsto_%": 100 * np.average(pp, weights=ww) if len(yy) else np.nan}
+            if n1 >= min_eventos and n0 >= min_eventos:
+                linha["auc"] = roc_auc_score(yy, pp, sample_weight=ww)
+                i1, i0 = np.flatnonzero(yy == 1), np.flatnonzero(yy == 0)
+                bs = []
+                for _ in range(B):
+                    idx = np.concatenate([rng.choice(i1, len(i1)), rng.choice(i0, len(i0))])
+                    bs.append(roc_auc_score(yy[idx], pp[idx], sample_weight=ww[idx]))
+                linha["auc_ic95_inf"], linha["auc_ic95_sup"] = np.percentile(bs, [2.5, 97.5])
+                linha["calib_in_the_large"], linha["inclinacao_calibracao"] = calibracao_logistica(yy, pp, ww)
+            linhas.append(linha)
+    return pd.DataFrame(linhas).sort_values(["variavel", "subgrupo"]).reset_index(drop=True)
 
 
 # ---------------------------------------------------------------------------
@@ -988,10 +1120,44 @@ def ece_ponderado(y, p, w, n_bins=10):
     return ece
 
 
+def calibracao_logistica(y, p, w, iteracoes=50):
+    """Calibration-in-the-large (intercepto com offset logit(p); 0 = ideal; > 0 = modelo subestima)
+    e inclinação de calibração (coeficiente de logit(p); 1 = ideal; < 1 = previsões extremas demais).
+    Regressões logísticas ponderadas resolvidas por Newton."""
+    y, w = np.asarray(y, float), np.asarray(w, float)
+    lp = np.log(np.clip(p, 1e-10, 1 - 1e-10) / (1 - np.clip(p, 1e-10, 1 - 1e-10)))
+    sig = lambda z: 1 / (1 + np.exp(-np.clip(z, -35, 35)))
+    a = 0.0
+    for _ in range(iteracoes):
+        m = sig(a + lp)
+        g, h = np.sum(w * (y - m)), np.sum(w * m * (1 - m))
+        if h <= 0:
+            break
+        a += g / h
+        if abs(g / h) < 1e-10:
+            break
+    X = np.column_stack([np.ones_like(lp), lp])
+    beta = np.array([0.0, 1.0])
+    for _ in range(iteracoes):
+        m = sig(X @ beta)
+        g = X.T @ (w * (y - m))
+        H = (X * (w * m * (1 - m))[:, None]).T @ X
+        try:
+            passo = np.linalg.solve(H, g)
+        except np.linalg.LinAlgError:
+            break
+        beta += passo
+        if np.max(np.abs(passo)) < 1e-10:
+            break
+    return float(a), float(beta[1])
+
+
 def metricas(y, p, w):
     from sklearn.metrics import average_precision_score, roc_auc_score
     y, p, w = np.asarray(y), np.asarray(p, float), np.asarray(w, float)
+    citl, inclinacao = calibracao_logistica(y, p, w)
     return {"auc": roc_auc_score(y, p, sample_weight=w),
+            "calib_in_the_large": citl, "inclinacao_calibracao": inclinacao,
             "pr_auc_pop": average_precision_score(y, p, sample_weight=w),
             "brier": float(np.average((p - y) ** 2, weights=w)),
             "ece": ece_ponderado(y, p, w),
@@ -1111,6 +1277,9 @@ def gerar_base_sintetica(caminho, n=300_000, semente=7, ano=2024):
         dados[c] = cod
     cla = np.where(obito, rng.choice([11, 12], n, p=[.3, .7]), rng.choice([10, 11, 12], n, p=[.9, .08, .02]))
     cla = np.where(rng.random(n) < 0.3, 5, cla)
+    # Regra do dicionário (campo 68): ALRM_* desabilitados se CLASSI_FIN não for 11 ou 12
+    for c in ALARME:
+        dados[c] = np.where(np.isin(cla, [11, 12]), dados[c], None)
     evo = np.where(obito, rng.choice(["2", "4"], n, p=[.85, .15]),
                    rng.choice(["1", "9", "3", None], n, p=[.85, .05, .005, .095]))
     dados["CLASSI_FIN"] = cla.astype(str)

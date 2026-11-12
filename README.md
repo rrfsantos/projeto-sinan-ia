@@ -4,11 +4,18 @@ Mesmo protocolo de rigor do projeto da Lottery Ticket (DP): código modular, tes
 automatizados, 5 sementes, controles, comparação de modelos com orçamento igual,
 seleção só na validação, teste reservado e resultados rastreáveis.
 
+## Pergunta de pesquisa
+
+Qual a capacidade de modelos de aprendizado de máquina de **discriminar óbito pelo agravo de cura entre
+notificações de dengue confirmadas e com evolução conhecida** (SINAN 2023–2025)? O estudo é retrospectivo:
+a coorte é definida por informações do encerramento (`CLASSI_FIN`, `EVOLUCAO`), não equivale à população que
+chega a um serviço com suspeita de dengue, e os resultados não demonstram predição precoce no atendimento.
+
 ## Hipóteses
 
 | | Pergunta | Onde |
 |---|---|---|
-| **H1** | Quanto discriminam a demografia (B0), os dados do 1º atendimento (B1) e B1 + sinais de alarme (B2)? B2 − B1 = custo de prever antes do alarme | 02 |
+| **H1** | Sintomas e comorbidades (B1) melhoram a discriminação em relação à demografia (B0)? Contraste: B1 − B0 | 02 |
 | **H2** | A ausência de preenchimento carrega informação sobre o desfecho? (moda × indicadores × só ausência) | 03 |
 | **H3a** | Treinar em amostra enriquecida descalibra o risco? Nos **quatro modelos**: bruta × corrigida pela prevalência × isotônica. Quanto o VPP real difere do VPP na amostra? | 05 |
 | **H3b** | A razão curas:óbito do treino (1:1, 1:10, 1:50; amostras aninhadas, hiperparâmetros fixos) muda a AUC e a calibração? | 04 (validação), 05 (teste) |
@@ -16,13 +23,31 @@ seleção só na validação, teste reservado e resultados rastreáveis.
 
 Controles: rótulos embaralhados (vazamento), só idade (linha de base mínima), só ausência (viés de registro).
 
+**B2 é retrospectivo e contaminado.** Pelo dicionário (campo 68), os `ALRM_*` só são habilitados quando
+`CLASSI_FIN` = 11 ou 12, então revelam a classificação final. B2 (= B1 + sinais de alarme) é treinado e
+reportado à parte, como demonstração do efeito de informação posterior, sem entrar em nenhum contraste
+preditivo. O notebook 01 (seção 8) documenta isso com a ausência de cada campo por `CLASSI_FIN`.
+
+**Auditorias do notebook 01:** fluxograma de exclusões, desfecho por ano, ausência por classificação final e
+comparação incluídos × excluídos (idade, sexo, comorbidades, ano, preenchimento).
+
+**Métricas:** AUC, PR-AUC (comparada à prevalência), Brier, ECE, calibration-in-the-large, inclinação de
+calibração; no limiar fixado na validação, sensibilidade, especificidade, VPP e alertas por 1.000
+notificações; desempenho por sexo, faixa etária e trimestre de 2025.
+
+**Limitações de desenho declaradas:** B1 é o que *pode* estar disponível no atendimento (a ficha não registra
+quando cada sintoma foi anotado); as 5 sementes variam inicialização e busca, não a amostra de curas; não há
+identificador de paciente para checar duplicidades; o dicionário é de 2015 e os dados trazem códigos não
+documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das bibliotecas ficam registradas em
+`resultados/<experimento>/config.json`.
+
 ## Ordem de execução
 
 1. `pip install -r requirements.txt`
 2. Os dados são **baixados automaticamente** na primeira execução (ver abaixo). Para testar sem dados
    reais: `USAR_BASE_SINTETICA = True` em `config_projeto.py` (gera um arquivo sintético por ano).
 3. Rode `01_dados` → `02_h1_conjuntos` → `03_h2_ausencia_controles` → `04_h4_modelos` → `05_avaliacao_final`.
-4. Testes isolados: `pytest -q tests/` (61 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
+4. Testes isolados: `pytest -q tests/` (68 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
 
