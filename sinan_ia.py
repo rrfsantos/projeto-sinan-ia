@@ -809,8 +809,9 @@ def metricas_subgrupos(df: pd.DataFrame, p, B=500, semente=0, min_eventos=10) ->
     rng = np.random.default_rng(semente)
     linhas = []
     for var, rot in grupos.items():
-        for valor in rot.dropna().unique():
-            m = (rot == valor).to_numpy(bool)
+        rot = rot.astype(object).where(rot.notna(), None)   # NA (idade/sexo ausentes) fica fora de todo subgrupo
+        for valor in pd.Series(rot).dropna().unique():
+            m = (rot == valor).fillna(False).to_numpy(bool)
             yy, ww, pp = y[m], w[m], p[m]
             n1, n0 = int((yy == 1).sum()), int((yy == 0).sum())
             linha = {"variavel": var, "subgrupo": str(valor), "obitos": n1, "curas_amostra": n0,

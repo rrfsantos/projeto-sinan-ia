@@ -560,3 +560,15 @@ def test_metricas_subgrupos(ambiente):
 def test_versoes_registradas(ambiente):
     cfg_json = json.loads((ambiente["reg"].pasta / "config.json").read_text())
     assert cfg_json["ambiente"]["scikit-learn"] and cfg_json["ambiente"]["python"]
+
+
+@pytest.mark.avaliacao
+def test_metricas_subgrupos_com_idade_e_sexo_ausentes(ambiente):
+    te = ambiente["amostras"].query("particao == 'teste'").copy()
+    te.loc[te.index[::7], "idade_anos"] = np.nan        # como na base real
+    te.loc[te.index[::5], "sexo_masc"] = np.nan
+    p = np.clip(te.obito * 0.3 + np.random.default_rng(0).random(len(te)) * 0.5, 0, 1)
+    sub = s.metricas_subgrupos(te, p, B=10)
+    n_sexo = sub.query("variavel == 'sexo'")
+    assert set(n_sexo.subgrupo) == {"masculino", "feminino"}
+    assert n_sexo.obitos.sum() == te.loc[te.sexo_masc.notna(), "obito"].sum()
