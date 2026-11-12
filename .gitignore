@@ -1,0 +1,9 @@
+resultados/
+cache/
+dados_sinteticos/
+dados_brutos/
+__pycache__/
+.pytest_cache/
+*.dbf
+*.csv.gz
+*.csv.zip
