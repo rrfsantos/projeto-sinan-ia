@@ -51,6 +51,8 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
    gravação dos modelos, acessos ao teste, datas da coorte, resultados por hipótese, versões observadas).
    Opcional: `07_explicabilidade` (SHAP exato do modelo principal nas 5 sementes, só na validação, somente
    leitura; saídas em `explicabilidade/<experimento>/`).
+   Opcional: `08_sensibilidade_kfold` (hiperparâmetros do modelo principal escolhidos por k-fold no treino,
+   comparados com a escolha na validação; somente leitura, sem teste; saídas em `sensibilidade_kfold/<experimento>/`).
 4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
