@@ -587,3 +587,60 @@ def test_calibracao_separacao_perfeita_nao_explode():
 def test_base_sintetica_tem_idade_e_sexo_ausentes(ambiente):
     c = ambiente["coorte"]
     assert 0 < c.idade_anos.isna().mean() < 0.1 and 0 < c.sexo_masc.isna().mean() < 0.1
+
+
+# --------------------------------------------------------------------------- integridade do código
+@pytest.mark.dados
+def test_nucleo_igual_em_todas_as_versoes_publicadas():
+    atual = s.assinatura_codigo()
+    for sha, v in s.VERSOES_CONHECIDAS.items():
+        assert v["nucleo"] == atual["nucleo"], f"núcleo mudou desde o commit {v['commit']}"
+
+
+@pytest.mark.dados
+def test_registro_grava_assinaturas_e_historico(ambiente):
+    reg = ambiente["reg"]
+    cfg_json = json.loads((reg.pasta / "config.json").read_text())
+    assert cfg_json["assinaturas"] == s.assinatura_codigo()
+    s.Registro(ambiente["cfg"])
+    linhas = (reg.pasta / "historico_codigo.jsonl").read_text().strip().splitlines()
+    assert len(linhas) >= 2 and json.loads(linhas[-1])["nucleo"] == s.assinatura_codigo()["nucleo"]
+
+
+@pytest.mark.dados
+def test_registro_recusa_nucleo_diferente(ambiente, tmp_path):
+    from dataclasses import replace
+    cfg = replace(ambiente["cfg"], pasta_resultados=str(tmp_path))
+    reg = s.Registro(cfg)
+    arq = reg.pasta / "config.json"
+    d = json.loads(arq.read_text())
+    d["sha256_modulo"] = "0" * 64                       # código diferente...
+    d["assinaturas"]["nucleo"] = "outro_nucleo"         # ...com núcleo diferente
+    arq.write_text(json.dumps(d))
+    with pytest.raises(RuntimeError, match="NÚCLEO"):
+        s.Registro(cfg)
+    d["assinaturas"] = dict(s.assinatura_codigo(), metricas="outras")   # só métricas mudaram: só avisa
+    arq.write_text(json.dumps(d))
+    with pytest.warns(UserWarning, match="MÉTRICAS"):
+        s.Registro(cfg)
+
+
+@pytest.mark.dados
+def test_experimento_antigo_verificado_pela_tabela(ambiente, tmp_path):
+    from dataclasses import replace
+    cfg = replace(ambiente["cfg"], pasta_resultados=str(tmp_path))
+    reg = s.Registro(cfg)
+    arq = reg.pasta / "config.json"
+    d = json.loads(arq.read_text())
+    d.pop("assinaturas"); d["sha256_modulo"] = "a98bd659136c" + "0" * 52   # como o experimento real
+    arq.write_text(json.dumps(d))
+    ref, origem = reg.assinaturas_registradas()
+    assert ref["nucleo"] == s.assinatura_codigo()["nucleo"] and "01cf4c5" in origem
+
+
+@pytest.mark.dados
+def test_auditar_datas(ambiente):
+    resumo, cruz = s.auditar_datas(ambiente["pq"], ambiente["cfg"])
+    assert resumo.registros.sum() == ambiente["fluxo"]["incluidos"] + ambiente["fluxo"]["sem_data"]
+    assert (resumo.sintomas_depois_da_notificacao == 0).all()      # sintética: notificação 0–5 dias depois
+    assert resumo.dias_sintomas_ate_notificacao_mediana.between(0, 5).all()

@@ -184,6 +184,60 @@ def implementacao_gb():
         return "sklearn_hist_gb"
 
 
+# ---------------------------------------------------------------------------
+# Assinaturas do código: provam que dados, modelos e seleção não mudaram
+# ---------------------------------------------------------------------------
+# NÚCLEO = tudo que determina a coorte, as amostras, os modelos e a seleção na validação.
+# Se o núcleo mudar, os resultados de um experimento deixam de ser reprodutíveis com o código atual.
+NUCLEO = ["Config", "normalizar_nome", "mapear_colunas", "_separador_csv", "_tipo_arquivo",
+          "_ler_lotes_brutos", "_colunas_arquivo", "converter_para_parquet", "iterar_parquet",
+          "codificar_inteiro", "codificar_sim_nao", "detectar_formato_idade", "decodificar_idade",
+          "codificar_sexo", "codificar_gestante", "codificar_data", "construir_coorte",
+          "atributos_disponiveis", "particionar_temporal", "amostrar_particoes", "selecionar_razao",
+          "prevalencias_por_razao", "espacos_busca", "_indicadores_ausencia", "preprocessador",
+          "construir_modelo", "custo_efetivo", "corrigir_prevalencia", "treinar_com_busca",
+          "_params_json", "chave_condicao", "params_de_json", "pi_amostra_treino", "executar_condicao"]
+NUCLEO_CONSTANTES = ["SINTOMAS", "COMORBIDADES", "ALARME", "DEMOGRAFIA", "DATAS", "ALVO_E_COORTE",
+                     "DEMOGRAFIA_BRUTA", "COLUNAS_LIDAS", "CONJUNTOS", "CLASSES_COORTE", "MODELOS"]
+# MÉTRICAS = como os resultados são medidos e reportados (não muda modelos nem seleção).
+METRICAS = ["ece_ponderado", "calibracao_logistica", "metricas", "limiar_para_sensibilidade",
+            "metricas_limiar", "bootstrap", "resumir_sementes", "contraste_pareado", "metricas_subgrupos",
+            "ausencia_por_classe", "ausencia_por_classificacao", "comparar_incluidos_excluidos"]
+
+
+def assinatura_codigo(modulo=None) -> dict:
+    """SHA-256 (12 caracteres) do código-fonte do núcleo e das métricas de um módulo sinan_ia."""
+    import inspect
+    import sys
+    m = modulo or sys.modules[__name__]
+    def h(nomes, constantes=()):
+        partes = []
+        for n in nomes:
+            obj = getattr(m, n, None)
+            partes.append(f"{n}=" + (inspect.getsource(obj) if obj is not None else "<ausente>"))
+        for n in constantes:
+            partes.append(f"{n}=" + json.dumps(getattr(m, n, None), sort_keys=True, default=str))
+        return hashlib.sha256("\n".join(partes).encode()).hexdigest()[:12]
+    return {"nucleo": h(NUCLEO, NUCLEO_CONSTANTES), "metricas": h(METRICAS)}
+
+
+# Versões publicadas do módulo (SHA-256 do arquivo, 12 caracteres) e suas assinaturas, calculadas com
+# assinatura_codigo() sobre o arquivo de cada commit do repositório. Usadas para verificar experimentos
+# criados antes de as assinaturas serem gravadas em config.json.
+VERSOES_CONHECIDAS = {
+    "a98bd659136c": {"commit": "01cf4c5", "versao": "1.4.0", "nucleo": "a3a3c6656f18", "metricas": "5a0da8d9c039",
+                     "mudanca": "versão em que o experimento v1.4.0 foi criado"},
+    "3a921d792c5d": {"commit": "ea8054f", "versao": "1.4.0", "nucleo": "a3a3c6656f18", "metricas": "5ef9b81efdb2",
+                     "mudanca": "metricas_subgrupos: idade/sexo ausentes ficam fora dos subgrupos"},
+    "b37b5d058035": {"commit": "f84f8e8", "versao": "1.4.0", "nucleo": "a3a3c6656f18", "metricas": "d514094ebd3b",
+                     "mudanca": "calibracao_logistica: NaN sob separação perfeita; base sintética com ausentes"},
+}
+
+
+def _sha_modulo():
+    return _sha256_arquivo(__file__)
+
+
 class Registro:
     """Identificador de experimento = hash(configuração + dados + versão do código + ambiente).
 
@@ -209,6 +263,7 @@ class Registro:
                 raise RuntimeError(
                     f"config.json em {self.pasta} diverge da configuração atual. "
                     "Não reaproveite resultados: apague a pasta ou restaure a configuração.")
+            self._verificar_codigo(gravado)
             atuais = versoes_ambiente()
             difs = {k: (gravado.get("ambiente", {}).get(k), v) for k, v in atuais.items()
                     if gravado.get("ambiente", {}).get(k) != v}
@@ -219,8 +274,46 @@ class Registro:
             arq.write_text(json.dumps({"payload": self.payload, "exp_id": self.exp_id,
                                        "sha256_modulo": _sha256_arquivo(__file__),
                                        "ambiente": versoes_ambiente(),
+                                       "assinaturas": assinatura_codigo(),
                                        "criado_em": time.strftime("%Y-%m-%d %H:%M:%S")},
                                       indent=2, ensure_ascii=False))
+
+        self._registrar_historico()
+
+    # --- integridade do código ---------------------------------------------
+    def assinaturas_registradas(self, gravado=None):
+        """Assinaturas do código com que o experimento foi criado (config.json ou tabela de versões)."""
+        gravado = gravado or json.loads((self.pasta / "config.json").read_text())
+        if "assinaturas" in gravado:
+            return gravado["assinaturas"], "config.json"
+        conhecida = VERSOES_CONHECIDAS.get(gravado.get("sha256_modulo", "")[:12])
+        if conhecida and conhecida["nucleo"]:
+            return {"nucleo": conhecida["nucleo"], "metricas": conhecida["metricas"]}, \
+                f"tabela VERSOES_CONHECIDAS (commit {conhecida['commit']})"
+        return None, "desconhecida"
+
+    def _verificar_codigo(self, gravado):
+        if gravado.get("sha256_modulo") == _sha_modulo():
+            return
+        ref, origem = self.assinaturas_registradas(gravado)
+        atual = assinatura_codigo()
+        if ref is None:
+            warnings.warn("Código diferente do registrado e sem assinatura conhecida: não é possível provar "
+                          "que dados, modelos e seleção são os mesmos. Use o commit registrado.")
+        elif ref["nucleo"] != atual["nucleo"]:
+            raise RuntimeError(
+                f"O NÚCLEO do código (coorte, amostras, modelos, seleção) mudou desde a criação do experimento "
+                f"({ref['nucleo']} -> {atual['nucleo']}). Os resultados gravados não correspondem a este código: "
+                "volte ao commit registrado ou crie um novo experimento (mude VERSAO_CODIGO).")
+        elif ref["metricas"] != atual["metricas"]:
+            warnings.warn("Código mudou fora do núcleo: as funções de MÉTRICAS diferem da criação do experimento "
+                          f"(núcleo idêntico, {origem}). Veja o notebook 06.")
+
+    def _registrar_historico(self):
+        linha = {"quando": time.strftime("%Y-%m-%d %H:%M:%S"), "sha256_modulo": _sha_modulo(),
+                 **assinatura_codigo()}
+        with open(self.pasta / "historico_codigo.jsonl", "a") as f:
+            f.write(json.dumps(linha) + "\n")
 
     # --- manifesto de artefatos -------------------------------------------
     @property
@@ -313,7 +406,8 @@ def carregar_particao(reg: Registro, nome: str, liberar_teste: bool = False) -> 
         reg.selecao_congelada()
         log = reg.pasta / "acessos_teste.log"
         with open(log, "a") as f:
-            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n")
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + json.dumps(
+                {"sha256_modulo": _sha_modulo()[:12], **assinatura_codigo()}) + "\n")
     df = reg.carregar_artefato("amostras")
     return df[df["particao"] == nome].reset_index(drop=True)
 
@@ -793,6 +887,56 @@ def comparar_incluidos_excluidos(caminho_parquet, cfg: Config, formato_idade) ->
             linha[f"ano_{ano}_%"] = 100 * a["anos"][ano] / tot
         linhas.append(linha)
     return pd.DataFrame(linhas)
+
+
+def auditar_datas(caminho_parquet, cfg: Config):
+    """Datas da coorte (CLASSI_FIN da coorte, EVOLUCAO rotulada) por arquivo de origem.
+    Retorna (resumo por arquivo, arquivo × ano da data de referência). Somente leitura.
+    Verifica: DT_SIN_PRI ausente (usa DT_NOTIFIC), sintomas depois da notificação, intervalo
+    sintomas→notificação e registros com data de referência em 2026."""
+    rotulos = [1, 2] + ([4] if cfg.evolucao4_como_obito else [])
+    acc, anos = {}, {}
+    for lote in iterar_parquet(caminho_parquet, cfg.tamanho_lote):
+        cla, evo = codificar_inteiro(lote["CLASSI_FIN"]), codificar_inteiro(lote["EVOLUCAO"])
+        sel = (cla.isin(cfg.classes_coorte) & evo.isin(rotulos)).fillna(False).to_numpy(bool)
+        sub = lote.loc[sel]
+        if sub.empty:
+            continue
+        sp = codificar_data(sub["DT_SIN_PRI"]) if "DT_SIN_PRI" in sub else pd.Series(pd.NaT, index=sub.index)
+        nt = codificar_data(sub["DT_NOTIFIC"]) if "DT_NOTIFIC" in sub else pd.Series(pd.NaT, index=sub.index)
+        ref = sp.fillna(nt)
+        arq = sub["ARQUIVO"] if "ARQUIVO" in sub else pd.Series("?", index=sub.index)
+        gap = (nt - sp).dt.days
+        for nome, i in arq.groupby(arq).groups.items():
+            a = acc.setdefault(nome, {"registros": 0, "sin_pri_ausente_usa_notific": 0, "sem_data": 0,
+                                      "sintomas_depois_da_notificacao": 0, "ref_em_2026": 0,
+                                      "ref_min": None, "ref_max": None, "notific_max": None, "gaps": []})
+            a["registros"] += len(i)
+            a["sin_pri_ausente_usa_notific"] += int((sp[i].isna() & nt[i].notna()).sum())
+            a["sem_data"] += int(ref[i].isna().sum())
+            a["sintomas_depois_da_notificacao"] += int((gap[i] < 0).sum())
+            a["ref_em_2026"] += int((ref[i] >= "2026-01-01").sum())
+            for chave, serie, fn in [("ref_min", ref[i], min), ("ref_max", ref[i], max), ("notific_max", nt[i], max)]:
+                v = getattr(serie, "min" if fn is min else "max")()
+                if pd.notna(v):
+                    a[chave] = v if a[chave] is None else fn(a[chave], v)
+            g = gap[i].dropna()
+            if len(g):
+                a["gaps"].append(g.sample(min(len(g), 20_000), random_state=0).to_numpy())
+            for ano, q in ref[i].dt.year.value_counts().items():
+                anos[(nome, int(ano))] = anos.get((nome, int(ano)), 0) + int(q)
+    linhas = []
+    for nome, a in sorted(acc.items()):
+        g = np.concatenate(a["gaps"]) if a["gaps"] else np.array([np.nan])
+        linhas.append({"arquivo": nome, "registros": a["registros"],
+                       "sin_pri_ausente_usa_notific": a["sin_pri_ausente_usa_notific"], "sem_data": a["sem_data"],
+                       "sintomas_depois_da_notificacao": a["sintomas_depois_da_notificacao"],
+                       "ref_em_2026": a["ref_em_2026"], "ref_min": a["ref_min"], "ref_max": a["ref_max"],
+                       "notificacao_max": a["notific_max"],
+                       "dias_sintomas_ate_notificacao_mediana": float(np.nanmedian(g)),
+                       "dias_sintomas_ate_notificacao_p95": float(np.nanpercentile(g, 95))})
+    cruz = pd.Series(anos).rename_axis(["arquivo", "ano_ref"]).unstack(fill_value=0) if anos else pd.DataFrame()
+    return pd.DataFrame(linhas), cruz
 
 
 def metricas_subgrupos(df: pd.DataFrame, p, B=500, semente=0, min_eventos=10) -> pd.DataFrame:

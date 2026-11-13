@@ -46,8 +46,10 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
 1. `pip install -r requirements.txt`
 2. Os dados são **baixados automaticamente** na primeira execução (ver abaixo). Para testar sem dados
    reais: `USAR_BASE_SINTETICA = True` em `config_projeto.py` (gera um arquivo sintético por ano).
-3. Rode `01_dados` → `02_h1_conjuntos` → `03_h2_ausencia_controles` → `04_h4_modelos` → `05_avaliacao_final`.
-4. Testes isolados: `pytest -q tests/` (68 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
+3. Rode `01_dados` → `02_h1_conjuntos` → `03_h2_ausencia_controles` → `04_h4_modelos` → `05_avaliacao_final`
+   → `06_auditoria_integridade` (somente leitura: integridade do código, acessos ao teste, datas,
+   resultados por hipótese e `requirements-lock.txt`).
+4. Testes isolados: `pytest -q tests/` (76 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
 
@@ -67,7 +69,13 @@ e entram nela. O que importa é **manter a pasta `projeto_sinan_ia` inteira**: n
 - **Configuração única.** Os notebooks não redefinem parâmetros. O identificador do experimento é o hash de
   configuração + impressão digital do arquivo + versão do código + implementação do gradient boosting.
   Mudar qualquer item cria outra pasta em `resultados/`; resultados de configurações diferentes nunca se misturam.
+- **Código verificado.** Cada experimento grava o SHA-256 do `sinan_ia.py` e duas assinaturas: o **núcleo**
+  (coorte, amostras, modelos, seleção) e as **métricas**. Ao reabrir o experimento, núcleo diferente = erro
+  (resultados não reprodutíveis); só métricas diferentes = aviso. Experimentos anteriores a esse registro são
+  conferidos pela tabela `VERSOES_CONHECIDAS`. O núcleo é idêntico em todas as versões publicadas desde a 1.4.0.
 - **Artefatos verificados.** Cada artefato tem SHA-256 no `manifesto.json` e é conferido na leitura.
+- **Teste reservado até o congelamento.** Reexecutar o 05 gera novo registro em `acessos_teste.log` (com a
+  assinatura do código), sem mudar modelos ou seleção; o 06 lista os acessos para o relatório.
 - **Teste reservado.** `carregar_particao(reg, "teste")` só funciona depois de `04` congelar a seleção
   (`selecao_congelada.json`: modelo principal, condições, contrastes, regra de limiar). Acessos ficam em `acessos_teste.log`.
 - **Partição** por data de 1os sintomas: **treino = 2023 + 2024**; **2025 sorteado 50/50, estratificado
