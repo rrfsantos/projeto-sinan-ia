@@ -47,9 +47,9 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
 2. Os dados são **baixados automaticamente** na primeira execução (ver abaixo). Para testar sem dados
    reais: `USAR_BASE_SINTETICA = True` em `config_projeto.py` (gera um arquivo sintético por ano).
 3. Rode `01_dados` → `02_h1_conjuntos` → `03_h2_ausencia_controles` → `04_h4_modelos` → `05_avaliacao_final`
-   → `06_auditoria_integridade` (somente leitura: integridade do código, acessos ao teste, datas,
-   resultados por hipótese e `requirements-lock.txt`).
-4. Testes isolados: `pytest -q tests/` (76 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
+   → `06_auditoria_integridade` (somente leitura e verificado: procedência do código, Parquet, datas de
+   gravação dos modelos, acessos ao teste, datas da coorte, resultados por hipótese, versões observadas).
+4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
 
@@ -69,6 +69,10 @@ e entram nela. O que importa é **manter a pasta `projeto_sinan_ia` inteira**: n
 - **Configuração única.** Os notebooks não redefinem parâmetros. O identificador do experimento é o hash de
   configuração + impressão digital do arquivo + versão do código + implementação do gradient boosting.
   Mudar qualquer item cria outra pasta em `resultados/`; resultados de configurações diferentes nunca se misturam.
+- **Procedência do código.** `proveniencia/` guarda cópias exatas do `sinan_ia.py` de cada commit publicado.
+  O notebook 06 localiza a cópia cujo SHA-256 é o registrado no experimento e compara, definição por
+  definição (sem executar), com o código atual: núcleo, métricas ou infraestrutura, e mostra as diferenças.
+  Conferível no GitHub: `git show <commit>:sinan_ia.py | sha256sum`.
 - **Código verificado.** Cada experimento grava o SHA-256 do `sinan_ia.py` e duas assinaturas: o **núcleo**
   (coorte, amostras, modelos, seleção) e as **métricas**. Ao reabrir o experimento, núcleo diferente = erro
   (resultados não reprodutíveis); só métricas diferentes = aviso. Experimentos anteriores a esse registro são

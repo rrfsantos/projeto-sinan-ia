@@ -196,7 +196,8 @@ NUCLEO = ["Config", "normalizar_nome", "mapear_colunas", "_separador_csv", "_tip
           "atributos_disponiveis", "particionar_temporal", "amostrar_particoes", "selecionar_razao",
           "prevalencias_por_razao", "espacos_busca", "_indicadores_ausencia", "preprocessador",
           "construir_modelo", "custo_efetivo", "corrigir_prevalencia", "treinar_com_busca",
-          "_params_json", "chave_condicao", "params_de_json", "pi_amostra_treino", "executar_condicao"]
+          "_params_json", "chave_condicao", "params_de_json", "pi_amostra_treino", "executar_condicao",
+          "implementacao_gb"]
 NUCLEO_CONSTANTES = ["SINTOMAS", "COMORBIDADES", "ALARME", "DEMOGRAFIA", "DATAS", "ALVO_E_COORTE",
                      "DEMOGRAFIA_BRUTA", "COLUNAS_LIDAS", "CONJUNTOS", "CLASSES_COORTE", "MODELOS"]
 # MÉTRICAS = como os resultados são medidos e reportados (não muda modelos nem seleção).
@@ -225,13 +226,40 @@ def assinatura_codigo(modulo=None) -> dict:
 # assinatura_codigo() sobre o arquivo de cada commit do repositório. Usadas para verificar experimentos
 # criados antes de as assinaturas serem gravadas em config.json.
 VERSOES_CONHECIDAS = {
-    "a98bd659136c": {"commit": "01cf4c5", "versao": "1.4.0", "nucleo": "a3a3c6656f18", "metricas": "5a0da8d9c039",
+    "a98bd659136c": {"commit": "01cf4c5", "versao": "1.4.0", "nucleo": "2ea3a9266381", "metricas": "5a0da8d9c039",
                      "mudanca": "versão em que o experimento v1.4.0 foi criado"},
-    "3a921d792c5d": {"commit": "ea8054f", "versao": "1.4.0", "nucleo": "a3a3c6656f18", "metricas": "5ef9b81efdb2",
+    "3a921d792c5d": {"commit": "ea8054f", "versao": "1.4.0", "nucleo": "2ea3a9266381", "metricas": "5ef9b81efdb2",
                      "mudanca": "metricas_subgrupos: idade/sexo ausentes ficam fora dos subgrupos"},
-    "b37b5d058035": {"commit": "f84f8e8", "versao": "1.4.0", "nucleo": "a3a3c6656f18", "metricas": "d514094ebd3b",
+    "b37b5d058035": {"commit": "f84f8e8", "versao": "1.4.0", "nucleo": "2ea3a9266381", "metricas": "d514094ebd3b",
                      "mudanca": "calibracao_logistica: NaN sob separação perfeita; base sintética com ausentes"},
 }
+
+
+def comparar_definicoes(arquivo_a, arquivo_b) -> pd.DataFrame:
+    """Compara, definição a definição (funções, classes e constantes de topo), dois arquivos-fonte do
+    módulo. Não importa nem executa os arquivos: lê o texto com `ast`. Cada definição recebe a categoria
+    núcleo / métricas / infraestrutura, conforme NUCLEO, NUCLEO_CONSTANTES e METRICAS."""
+    import ast
+    def defs(caminho):
+        texto = Path(caminho).read_text(encoding="utf-8")
+        saida = {}
+        for no in ast.parse(texto).body:
+            if isinstance(no, (ast.FunctionDef, ast.ClassDef)):
+                saida[no.name] = ast.get_source_segment(texto, no)
+            elif isinstance(no, ast.Assign):
+                for alvo in no.targets:
+                    if isinstance(alvo, ast.Name):
+                        saida[alvo.id] = ast.get_source_segment(texto, no)
+        return saida
+    a, b = defs(arquivo_a), defs(arquivo_b)
+    linhas = []
+    for nome in sorted(set(a) | set(b)):
+        categoria = ("núcleo" if nome in NUCLEO or nome in NUCLEO_CONSTANTES else
+                     "métricas" if nome in METRICAS else "infraestrutura")
+        estado = ("igual" if a.get(nome) == b.get(nome) else
+                  "nova" if nome not in a else "removida" if nome not in b else "alterada")
+        linhas.append({"definicao": nome, "categoria": categoria, "estado": estado})
+    return pd.DataFrame(linhas)
 
 
 def _sha_modulo():

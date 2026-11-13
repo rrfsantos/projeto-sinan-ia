@@ -644,3 +644,31 @@ def test_auditar_datas(ambiente):
     assert resumo.registros.sum() == ambiente["fluxo"]["incluidos"] + ambiente["fluxo"]["sem_data"]
     assert (resumo.sintomas_depois_da_notificacao == 0).all()      # sintética: notificação 0–5 dias depois
     assert resumo.dias_sintomas_ate_notificacao_mediana.between(0, 5).all()
+
+
+@pytest.mark.dados
+def test_proveniencia_arquivada_corresponde_as_versoes():
+    raiz = Path(__file__).resolve().parents[1] / "proveniencia"
+    shas = {s._sha256_arquivo(p)[:12]: p for p in raiz.glob("sinan_ia_*.py")}
+    for sha, v in s.VERSOES_CONHECIDAS.items():
+        assert sha in shas and v["commit"] in shas[sha].name
+
+
+@pytest.mark.dados
+def test_comparar_definicoes_nucleo_inalterado_desde_o_original():
+    raiz = Path(__file__).resolve().parents[1]
+    comp = s.comparar_definicoes(raiz / "proveniencia" / "sinan_ia_01cf4c5.py", raiz / "sinan_ia.py")
+    assert comp.query("categoria == 'núcleo' and estado != 'igual'").empty
+    assert set(comp.query("estado == 'alterada'").categoria) <= {"métricas", "infraestrutura"}
+    assert not comp.query("definicao == 'construir_modelo'").empty
+
+
+@pytest.mark.dados
+def test_comparar_definicoes_detecta_mudanca_no_nucleo(tmp_path):
+    raiz = Path(__file__).resolve().parents[1]
+    texto = (raiz / "sinan_ia.py").read_text(encoding="utf-8")
+    alterado = tmp_path / "x.py"
+    alterado.write_text(texto.replace('"C": loguniform(1e-3, 10)', '"C": loguniform(1e-2, 10)'), encoding="utf-8")
+    comp = s.comparar_definicoes(raiz / "sinan_ia.py", alterado)
+    assert comp.query("estado != 'igual'").definicao.tolist() == ["espacos_busca"]
+    assert comp.query("definicao == 'espacos_busca'").categoria.item() == "núcleo"
