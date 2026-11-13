@@ -49,6 +49,8 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
 3. Rode `01_dados` → `02_h1_conjuntos` → `03_h2_ausencia_controles` → `04_h4_modelos` → `05_avaliacao_final`
    → `06_auditoria_integridade` (somente leitura e verificado: procedência do código, Parquet, datas de
    gravação dos modelos, acessos ao teste, datas da coorte, resultados por hipótese, versões observadas).
+   Opcional: `07_explicabilidade` (SHAP exato do modelo principal nas 5 sementes, só na validação, somente
+   leitura; saídas em `explicabilidade/<experimento>/`).
 4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
