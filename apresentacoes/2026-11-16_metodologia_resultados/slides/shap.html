@@ -1,0 +1,32 @@
+<section id="shap" class="alt">
+<div class="head">
+<p class="eyebrow">Explicabilidade · SHAP no modelo principal</p>
+<h2>Idade, vômito e comorbidades puxam o risco</h2>
+</div>
+<div class="row">
+<div class="bars" style="width:960px;">
+<p class="small">Participação na importância média (|SHAP|, validação, 5 sementes)</p>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Idade</p><div class="bar hi" style="width:513px;"></div><p class="bar-val">28,5%</p></div>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Vômito</p><div class="bar" style="width:272px;"></div><p class="bar-val">15,1%</p></div>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Cefaleia</p><div class="bar" style="width:175px;"></div><p class="bar-val">9,7%</p></div>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Hipertensão</p><div class="bar" style="width:139px;"></div><p class="bar-val">7,7%</p></div>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Dor retro-orbital</p><div class="bar" style="width:115px;"></div><p class="bar-val">6,4%</p></div>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Leucopenia</p><div class="bar" style="width:83px;"></div><p class="bar-val">4,6%</p></div>
+<div class="bar-row"><p class="bar-label" style="width:300px;">Diabetes</p><div class="bar" style="width:83px;"></div><p class="bar-val">4,6%</p></div>
+</div>
+<div class="col grow">
+<table>
+<tr><th style="width:68%">Atributo presente</th><th>RC aprox.</th></tr>
+<tr><td>Doença hematológica</td><td>5,7</td></tr>
+<tr><td>Doença autoimune</td><td>3,5</td></tr>
+<tr><td>Doença renal</td><td>3,1</td></tr>
+<tr><td>Leucopenia</td><td>2,9</td></tr>
+<tr><td>Vômito</td><td>2,7</td></tr>
+<tr><td>Dor retro-orbital</td><td>0,63</td></tr>
+<tr><td>Cefaleia</td><td>0,47</td></tr>
+</table>
+</div>
+</div>
+<p class="src">Fonte: 01_importancia_global.csv e 02_direcao_binarios.csv (notebook 07); RC = exp da diferença média de SHAP</p>
+<aside>Ranking idêntico nas 5 sementes para os cinco primeiros. Cefaleia e dor retro-orbital “protegem” porque marcam o quadro clássico e mais leve, que é bem registrado; não é efeito causal. Na idade, o SHAP vai de −1,7 (1 a 4 anos) a +2,5 (80 anos ou mais), em log-odds.</aside>
+</section>

@@ -1,0 +1,16 @@
+<section id="h4">
+<div class="head">
+<p class="eyebrow">H4 · Comparação de modelos</p>
+<h2>Os modelos não lineares ganham pouco da logística</h2>
+</div>
+<table>
+<tr><th style="width:34%">Modelo (B1)</th><th style="width:22%">AUC no teste</th><th style="width:22%">IC 95%</th><th>Diferença para a logística</th></tr>
+<tr><td>Regressão logística</td><td>0,858</td><td>0,844 a 0,871</td><td>referência</td></tr>
+<tr><td>Random Forest</td><td>0,868</td><td>0,855 a 0,880</td><td>+0,010 (0,004 a 0,015)</td></tr>
+<tr><td>Gradient boosting</td><td>0,870</td><td>0,857 a 0,882</td><td>+0,012 (0,008 a 0,017)</td></tr>
+<tr><td>MLP</td><td>0,871</td><td>0,858 a 0,883</td><td>+0,013 (0,009 a 0,018)</td></tr>
+</table>
+<p class="verdict">Diferenças de 0,010 a 0,013, todas com IC acima de zero e nas 5 sementes. O ganho é real, mas pequeno perto dos 0,085 que o atendimento traz.</p>
+<p class="src">Fonte: 05_teste_auc_ic_contrastes.csv</p>
+<aside>Gradient boosting é o modelo principal, escolhido na validação antes do teste. A MLP empata com ele; a logística segue como referência interpretável.</aside>
+</section>

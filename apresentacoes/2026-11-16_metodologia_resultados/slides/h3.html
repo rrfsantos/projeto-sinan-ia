@@ -1,0 +1,15 @@
+<section id="h3">
+<div class="head">
+<p class="eyebrow">H3 · Calibração e utilidade</p>
+<h2>Com a prevalência corrigida, o modelo é calibrado, mas gera muitos alertas</h2>
+</div>
+<div class="cards c4">
+<div class="card"><p class="num">6,3%</p><p class="lbl">risco médio previsto sem correção (amostra 1:10)</p></div>
+<div class="card blue"><p class="num blue">0,12%</p><p class="lbl">depois da correção; observado 0,13%</p></div>
+<div class="card"><p class="num">0,5%</p><p class="lbl">VPP com sensibilidade de 78% e especificidade de 79%</p></div>
+<div class="card"><p class="num">200</p><p class="lbl">alertas por óbito detectado (208 a cada 1.000 casos)</p></div>
+</div>
+<p class="lead">Calcular o VPP na prevalência da amostra daria 27%, um erro comum. A razão de amostragem (1:1, 1:10, 1:50) quase não muda a AUC do gradient boosting (0,869 a 0,870); depois da correção, todas ficam calibradas.</p>
+<p class="src">Fonte: 05_h3a_calibracao_modelos.csv e 05_h3b_razoes_teste.csv · ECE 0,062 → 0,0001; inclinação 0,92</p>
+<aside>Mensagem: boa discriminação não basta para uso. Com prevalência de 0,13%, mesmo uma AUC de 0,87 produz cerca de 200 alertas por óbito identificado.</aside>
+</section>
