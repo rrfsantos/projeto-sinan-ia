@@ -53,6 +53,9 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
    leitura; saídas em `explicabilidade/<experimento>/`).
    Opcional: `08_sensibilidade_kfold` (hiperparâmetros do modelo principal escolhidos por k-fold no treino,
    comparados com a escolha na validação; somente leitura, sem teste; saídas em `sensibilidade_kfold/<experimento>/`).
+   Opcional: `09_atributos_extras` (triagem de vazamento de campos fora do B1 — intervalo até a notificação,
+   região, zona, raça/cor, escolaridade — com critérios fixados antes, e bloco B1+ comparado ao B1 só na
+   validação; exploratório, somente leitura, sem teste; saídas em `atributos_extras/<experimento>/`).
 4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
