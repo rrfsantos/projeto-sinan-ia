@@ -56,6 +56,9 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
    Opcional: `09_atributos_extras` (triagem de vazamento de campos fora do B1 — intervalo até a notificação,
    região, zona, raça/cor, escolaridade — com critérios fixados antes, e bloco B1+ comparado ao B1 só na
    validação; exploratório, somente leitura, sem teste; saídas em `atributos_extras/<experimento>/`).
+   Depois do 05: `10_figuras_artigo` (figuras finais do artigo em PDF e PNG a partir das tabelas do 05 —
+   AUC por bloco, contrastes pareados com IC e subgrupos; somente leitura, sem teste; saídas em
+   `artigo/figuras/<experimento>/`).
 4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
