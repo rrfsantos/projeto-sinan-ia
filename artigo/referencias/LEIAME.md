@@ -25,5 +25,6 @@ da pasta. A coluna SHA-256 permite conferir que o PDF lido é o mesmo usado na c
 | pedregosa2011scikit | Pedregosa et al. JMLR 12:2825–2830, 2011 | https://jmlr.org/papers/v12/pedregosa11a.html | `pedregosa11a.pdf` | a preencher |
 | zadrozny2002transforming | Zadrozny e Elkan. KDD 2002, pp. 694–699 | https://doi.org/10.1145/775047.775151 | `775047.775151.pdf` | a preencher |
 | lundberg2017unified | Lundberg e Lee. NIPS 2017, pp. 4765–4774 | https://papers.nips.cc/paper/7062-a | `NIPS-2017-a-unified-approach-to-interpreting-model-predictions-Paper.pdf` | a preencher |
+| vickers2006decision | Vickers e Elkin. Med. Decis. Making 26(6):565–574, 2006 | https://doi.org/10.1177/0272989X06295361 (versão aberta: [PMC2577036](https://pmc.ncbi.nlm.nih.gov/articles/PMC2577036)) | a baixar | a preencher |
 | bula2025mortalidade | Bula. TCC (Ciência da Computação), UNESP São José do Rio Preto, 2025 | [repositório UNESP](https://repositorio.unesp.br/bitstreams/b450994f-d6f6-40a8-b3be-11880f30e74b/download) | `bula_hs_tcc_sjrp.pdf` | a preencher |
 | silva2026dengueml | Silva. Repositório `dengue_ml_project` (dissertação em andamento), acesso em 24/11/2026 | https://github.com/jorgedss/dengue_ml_project | `dengue_ml_project-main.zip` | a preencher |
