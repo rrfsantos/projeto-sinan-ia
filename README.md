@@ -66,6 +66,30 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
    × qualidade da notificação no treino e desempenho por carga na validação; saídas em `carga_epidemica/<experimento>/`).
 4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
+## Para avaliar: comece pelo `00_demonstracao`
+
+`00_demonstracao.ipynb` roda em 10 a 15 minutos no Colab, com os **dados reais** (base em Parquet do Drive) e
+sem abrir o teste: testes automatizados → reconstrução da coorte e do fluxograma → partição e amostragem
+idênticas às congeladas → busca de hiperparâmetros do modelo principal com a mesma AUC de validação →
+tabelas e figuras do teste lidas do experimento. Os notebooks 01 a 13 ficam na pasta já executados.
+**O 05 não deve ser reexecutado**: abriria o teste pela terceira vez.
+
+### Seção do artigo → notebook
+
+| Seção do artigo | Conteúdo | Notebook | Tabela ou figura |
+|---|---|---|---|
+| Materiais e Métodos 3.1 | coleta (download, SHA-256), coorte, fluxograma, ausência por classe | 01 | `01_fluxograma`, `01_ausencia_por_classificacao_final` |
+| Materiais e Métodos 3.2 | partição, amostragem 1:10 com pesos, modelos e busca | 01, 02–04 | `01_resumo_particoes`, `resultados_validacao.csv` |
+| Materiais e Métodos 3.3 | seleção congelada, acessos ao teste, auditoria | 04, 06 | `selecao_congelada.json`, `acessos_teste.log` |
+| Materiais e Métodos 3.4 | triagem de atributos extras (B1+) | 09 | `atributos_extras/.../02_triagem_criterios` |
+| Resultados: H1, H2, H4, controles | AUC no teste e contrastes com IC | 05, 10 | `05_teste_auc_ic_contrastes`, `fig_auc_contrastes` |
+| Resultados: H3a/H3b | calibração, VPP, alertas por óbito, razões | 05, 04 | `05_h3a_calibracao_modelos`, `05_h3b_razoes_teste` |
+| Resultados: subgrupos | idade, sexo, trimestre | 05, 10 | `05_subgrupos_modelo_principal`, `fig_subgrupos` |
+| Resultados: mapa de vazamento | todos os campos da ficha | 11 | `mapa_vazamento/.../01_mapa_vazamento_campos`, `fig_mapa_vazamento` |
+| Resultados: limiares e curva de decisão | quanto mexe cada número fixado | 12 | `limiares_decisao/.../05_tabela_limiares_projeto`, `fig_curva_decisao` |
+| Discussão | contribuição dos atributos (SHAP); sensibilidade da busca (k-fold) | 07, 08 | `explicabilidade/`, `sensibilidade_kfold/` |
+| Discussão (se entrar) | carga epidêmica × qualidade da notificação | 13 | `carga_epidemica/` |
+
 ## Onde rodar
 
 Os notebooks procuram a pasta do projeto sozinhos (pasta atual, pastas acima e, no Colab, o Google Drive)
