@@ -9,3 +9,7 @@ __pycache__/
 *.csv.zip
 explicabilidade/
 sensibilidade_kfold/
+atributos_extras/
+mapa_vazamento/
+limiares_decisao/
+carga_epidemica/

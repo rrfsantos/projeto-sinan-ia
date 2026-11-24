@@ -59,6 +59,11 @@ documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das b
    Depois do 05: `10_figuras_artigo` (figuras finais do artigo em PDF e PNG a partir das tabelas do 05 —
    AUC por bloco, contrastes pareados com IC e subgrupos; somente leitura, sem teste; saídas em
    `artigo/figuras/<experimento>/`).
+   Exploratórios para o artigo (somente leitura, sem teste): `11_mapa_vazamento` (triagem de ausência em
+   todos os campos da ficha, período de treino; saídas em `mapa_vazamento/<experimento>/`),
+   `12_decisao_limiares` (sensibilidade do limiar de operação, curva de decisão e tabela dos limiares do
+   projeto, na validação; saídas em `limiares_decisao/<experimento>/`) e `13_carga_epidemica` (volume semanal
+   × qualidade da notificação no treino e desempenho por carga na validação; saídas em `carga_epidemica/<experimento>/`).
 4. Testes isolados: `pytest -q tests/` (79 testes; cada notebook roda o seu grupo: `dados`, `modelos`, `avaliacao`).
 
 ## Onde rodar
