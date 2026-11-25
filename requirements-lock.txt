@@ -1,0 +1,12 @@
+# Versões registradas na criação do experimento 8d1f02f96585 (Python 3.13.18)
+numpy==2.4.6
+pandas==2.2.3
+scikit-learn==1.6.1
+scipy==1.16.3
+pyarrow==23.0.1
+xgboost==3.4.1
+joblib==1.6.0
+matplotlib
+dbfread
+pytest
+nbformat
