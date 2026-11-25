@@ -3,7 +3,7 @@
 Os PDFs **não ficam no repositório**: vários têm direitos autorais da editora. Eles estão na pasta
 `referencias` do Drive do projeto, e cada linha abaixo diz onde obter o original. Os nomes de arquivo são os
 da pasta. A coluna SHA-256 permite conferir que o PDF lido é o mesmo usado na conferência das referências
-(24/11/2026). O Vickers e Elkin (2006) ainda não está na pasta: baixar a versão aberta (PMC2577036).
+(24/11/2026).
 
 | Chave no `.bib` | Referência | Link | Arquivo | SHA-256 |
 |---|---|---|---|---|
@@ -25,6 +25,6 @@ da pasta. A coluna SHA-256 permite conferir que o PDF lido é o mesmo usado na c
 | pedregosa2011scikit | Pedregosa et al. JMLR 12:2825–2830, 2011 | https://jmlr.org/papers/v12/pedregosa11a.html | `pedregosa11a.pdf` | `1c338a6b3c6c1dcafda3990a8098b8b50dd6c77616361396fb75f6822c6e0778` |
 | zadrozny2002transforming | Zadrozny e Elkan. KDD 2002, pp. 694–699 | https://doi.org/10.1145/775047.775151 | `775047.775151.pdf` | `e1437da5c0b28f4052302706daa45bba27b2c47cc85bbd5592d824f38681b5b0` |
 | lundberg2017unified | Lundberg e Lee. NIPS 2017, pp. 4765–4774 | https://papers.nips.cc/paper/7062-a | `NIPS-2017-a-unified-approach-to-interpreting-model-predictions-Paper.pdf` | `32518459c313a57876ec1646f3266d54569d3b9a70152dd4f28e742eef05a5f3` |
-| vickers2006decision | Vickers e Elkin. Med. Decis. Making 26(6):565–574, 2006 | https://doi.org/10.1177/0272989X06295361 (versão aberta: [PMC2577036](https://pmc.ncbi.nlm.nih.gov/articles/PMC2577036)) | a baixar | a preencher |
+| vickers2006decision | Vickers e Elkin. Med. Decis. Making 26(6):565–574, 2006 | https://doi.org/10.1177/0272989X06295361 (versão aberta: [PMC2577036](https://pmc.ncbi.nlm.nih.gov/articles/PMC2577036)) | `nihms74373.pdf` (manuscrito do autor, PMC) | `8c487bd53401064e8d98b68d9f677fa7e1fda2628080e846e5e987e4c4bec700` |
 | bula2025mortalidade | Bula. TCC (Ciência da Computação), UNESP São José do Rio Preto, 2025 | [repositório UNESP](https://repositorio.unesp.br/bitstreams/b450994f-d6f6-40a8-b3be-11880f30e74b/download) | `bula_hs_tcc_sjrp.pdf` | `1ac2b237f90a817052d2d93d439d0e4172ceea7f4301f33fc2bdfcb4ab0cea7c` |
 | silva2026dengueml | Silva. Repositório `dengue_ml_project` (dissertação em andamento), acesso em 24/11/2026 | https://github.com/jorgedss/dengue_ml_project | `dengue_ml_project-main.zip` | `d76061c3f5779eaea0a1ad37bd4afee9f454bd748885d426c32ada48cd1e1da7` |
