@@ -1,20 +1,18 @@
 % Fluxograma da coorte (Figura). Requer no preâmbulo:
 %   \usepackage{tikz}
 %   \usetikzlibrary{positioning,arrows.meta,calc}
+% No ACM (sigconf, duas colunas), usar figure* e manter o \Description.
 \begin{figure}[ht]
 \centering
 \begin{tikzpicture}[
   font=\footnotesize,
-  node distance=5mm and 6mm,
   caixa/.style={draw, rounded corners=1pt, align=center, inner sep=3pt, text width=#1},
   caixa/.default=5.8cm,
   excl/.style={draw, rounded corners=1pt, align=left, inner sep=3pt, text width=5.3cm, fill=gray!8},
-  seta/.style={-{Stealth[length=2mm]}, thick}
-]
-\node[caixa] (total) {Notificações de dengue no SINAN, 2023--2025\\ (DENGBR23, DENGBR24, DENGBR25)\\ $n$ = 9.854.095};
+  seta/.style={-{Stealth[length=2mm]}, thick}]
+\node[caixa] (total) at (0,0) {Notificações de dengue no SINAN, 2023--2025\\ (DENGBR23 a DENGBR25)\\ $n$ = 9.854.095};
 \node[caixa, below=17mm of total] (conf) {Dengue confirmada\\ (\texttt{CLASSI\_FIN} 10, 11 ou 12)\\ $n$ = 8.923.405};
-\node[caixa, below=30mm of conf] (coorte) {\textbf{Coorte incluída}\\ (\texttt{EVOLUCAO} 1 ou 2)\\ $n$ = 8.024.883\\ 9.380 óbitos (0,12\%)\\ 8.015.503 curas};
-
+\node[caixa, below=30mm of conf] (coorte) {\textbf{Coorte incluída}\\ (\texttt{EVOLUCAO} 1 ou 2)\\ $n$ = 8.024.883\\ 9.380 óbitos (0,12\%) $\cdot$ 8.015.503 curas};
 \coordinate (m1) at ($(total.south)!0.5!(conf.north)$);
 \coordinate (m2) at ($(conf.south)!0.5!(coorte.north)$);
 \node[excl, anchor=west] (ex1) at ($(m1)+(3.4cm,0)$) {Excluídas: classificação\\ fora de dengue\\ $n$ = 930.690\\ (inconclusivo, código 0 ou ausente)};
@@ -23,23 +21,19 @@
 \quad óbito em investigação (4): 332\\
 \quad ignorado (9): 348.570\\
 \quad ausente ou inválida (0): 547.511};
-
 \draw[seta] (total) -- (conf);
 \draw[seta] (conf) -- (coorte);
 \draw[seta] (m1) -- (ex1.west);
 \draw[seta] (m2) -- (ex2.west);
-
-% partição
-\node[caixa=4.0cm, below=16mm of coorte, xshift=-4.6cm] (treino) {\textbf{Treino}\\ sintomas até 31/12/2024\\ 7.544 óbitos\\ 6.636.443 curas\\ amostra: todos os óbitos\\ + 75.440 curas (1:10)};
-\node[caixa=4.0cm, below=16mm of coorte] (val) {\textbf{Validação}\\ 2025, sorteio 50\%\\ 918 óbitos\\ 689.530 curas\\ amostra: todos os óbitos\\ + 200.000 curas};
-\node[caixa=4.0cm, below=16mm of coorte, xshift=4.6cm] (teste) {\textbf{Teste}\\ 2025, sorteio 50\%\\ 918 óbitos\\ 689.530 curas\\ amostra: todos os óbitos\\ + 200.000 curas};
-
-\coordinate (ramo) at ($(coorte.south)+(0,-7mm)$);
-\draw[thick] (coorte.south) -- (ramo);
-\draw[seta] (ramo) -| (treino.north);
-\draw[seta] (ramo) -- (val.north);
-\draw[seta] (ramo) -| (teste.north);
+\node[caixa=4.6cm, anchor=north] (treino) at ($(coorte.south)+(-3.4cm,-9mm)$) {\textbf{Treino}\\ 1\textsuperscript{os} sintomas em 2023--2024\\ $n$ = 6.643.987\\ 7.544 óbitos $\cdot$ 6.636.443 curas\\ amostra: todos os óbitos\\ + 75.440 curas (1:10)};
+\node[caixa=4.6cm, anchor=north] (aval) at ($(coorte.south)+(3.4cm,-9mm)$) {\textbf{Avaliação}\\ 1\textsuperscript{os} sintomas a partir de 2025\\ $n$ = 1.380.896\\ 1.836 óbitos $\cdot$ 1.379.060 curas\\ sorteio 50/50\\ estratificado por óbito};
+\node[caixa=3.7cm, anchor=north] (val) at ($(aval.south)+(-2.1cm,-8mm)$) {\textbf{Validação}\\ $n$ = 690.448\\ 918 óbitos\\ 689.530 curas\\ amostra: todos os óbitos\\ + 200.000 curas};
+\node[caixa=3.7cm, anchor=north] (teste) at ($(aval.south)+(2.1cm,-8mm)$) {\textbf{Teste}\\ $n$ = 690.448\\ 918 óbitos\\ 689.530 curas\\ amostra: todos os óbitos\\ + 200.000 curas};
+\draw[seta] (coorte.south) -- ++(0,-4.5mm) -| (treino.north);
+\draw[seta] (coorte.south) -- ++(0,-4.5mm) -| (aval.north);
+\draw[seta] (aval.south) -- ++(0,-4mm) -| (val.north);
+\draw[seta] (aval.south) -- ++(0,-4mm) -| (teste.north);
 \end{tikzpicture}
-\caption{Fluxograma da coorte e da partição temporal. Validação e teste usam pesos inversos à probabilidade de seleção das curas, de modo que as métricas refletem a prevalência real (0,13\% em 2025).}
+\caption{Fluxograma da coorte e da partição temporal. As amostras de validação e teste são ponderadas pelo inverso da probabilidade de seleção, para que as métricas reflitam a prevalência real.}
 \label{fig:fluxograma}
 \end{figure}
