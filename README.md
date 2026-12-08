@@ -1,8 +1,32 @@
-# Projeto final de IA — predição de óbito por dengue (SINAN)
+# Projeto final de IA — discriminação de óbito por dengue (SINAN 2023–2025)
 
-Mesmo protocolo de rigor do projeto da Lottery Ticket (DP): código modular, testes
-automatizados, 5 sementes, controles, comparação de modelos com orçamento igual,
-seleção só na validação, teste reservado e resultados rastreáveis.
+Código e notebooks do artigo *Discriminação de óbitos por dengue com dados do SINAN: contribuição dos atributos clínicos, calibração e
+vazamento de informação* (projeto final da
+disciplina de Inteligência Artificial, entrega em 11/12/2026). Protocolo: código modular, testes
+automatizados, 5 sementes, controles, comparação de modelos com orçamento igual, seleção só na validação,
+teste reservado e resultados rastreáveis.
+
+## Situação final (congelada)
+
+| Item | Valor |
+|---|---|
+| Experimento | `8d1f02f96585` (código `VERSAO_CODIGO` 1.4.0; núcleo idêntico em todas as versões publicadas desde então) |
+| Seleção congelada | 12/11/2026, 17:26 (UTC); modelo principal: *gradient boosting* com B1 |
+| Acessos ao teste | 2, ambos depois do congelamento (17:31 e 21:10 de 12/11; o segundo por reexecução após falha na tabela de subgrupos) |
+| Auditoria | notebook 06: cinco verificações aprovadas (código, Parquet, datas dos modelos, acessos ao teste, pasta do experimento) |
+| Testes automatizados | 79 aprovados (`pytest -q tests/`, 08/12/2026) |
+| Ambiente | Python 3.13, versões exatas em `requirements-lock.txt` |
+| Tag de entrega | `entrega-final` |
+
+Resultados principais no teste (918 óbitos; prevalência real de 0,133%): AUC-ROC de 0,870 (IC 95%: 0,857 a
+0,882) do modelo principal; ganho de 0,085 (IC 95%: 0,073 a 0,097) sobre o modelo só com dados demográficos
+(B0); no limiar de 80% de sensibilidade fixado na validação, VPP de 0,50% e cerca de 200 alertas por óbito
+detectado; B2 (com sinais de alarme) com AUC-ROC de 0,959, explicada por vazamento de informação.
+Todos os números do artigo foram conferidos contra as tabelas gravadas em 08/12/2026.
+
+**Os microdados, o Parquet e a pasta `resultados/` não estão no repositório** (ficam no Google Drive do
+projeto, por desenho): os dados são públicos e baixados pelo próprio código, e os resultados são gerados pelos
+notebooks.
 
 ## Pergunta de pesquisa
 
@@ -38,8 +62,8 @@ notificações; desempenho por sexo, faixa etária e trimestre de 2025.
 **Limitações de desenho declaradas:** B1 é o que *pode* estar disponível no atendimento (a ficha não registra
 quando cada sintoma foi anotado); as 5 sementes variam inicialização e busca, não a amostra de curas; não há
 identificador de paciente para checar duplicidades; o dicionário é de 2015 e os dados trazem códigos não
-documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos. Versões das bibliotecas ficam registradas em
-`resultados/<experimento>/config.json`.
+documentados (`EVOLUCAO=0`, `CLASSI_FIN=8`), que são excluídos; `NDUPLIC_N` está vazio em 98% dos registros.
+Versões das bibliotecas ficam registradas em `resultados/<experimento>/config.json` e em `requirements-lock.txt`.
 
 ## Ordem de execução
 
@@ -78,17 +102,19 @@ tabelas e figuras do teste lidas do experimento. Os notebooks 01 a 13 ficam na p
 
 | Seção do artigo | Conteúdo | Notebook | Tabela ou figura |
 |---|---|---|---|
-| Materiais e Métodos 3.1 | coleta (download, SHA-256), coorte, fluxograma, ausência por classe | 01 | `01_fluxograma`, `01_ausencia_por_classificacao_final` |
-| Materiais e Métodos 3.2 | partição, amostragem 1:10 com pesos, modelos e busca | 01, 02–04 | `01_resumo_particoes`, `resultados_validacao.csv` |
-| Materiais e Métodos 3.3 | seleção congelada, acessos ao teste, auditoria | 04, 06 | `selecao_congelada.json`, `acessos_teste.log` |
-| Materiais e Métodos 3.4 | triagem de atributos extras (B1+) | 09 | `atributos_extras/.../02_triagem_criterios` |
-| Resultados: H1, H2, H4, controles | AUC no teste e contrastes com IC | 05, 10 | `05_teste_auc_ic_contrastes`, `fig_auc_contrastes` |
-| Resultados: H3a/H3b | calibração, VPP, alertas por óbito, razões | 05, 04 | `05_h3a_calibracao_modelos`, `05_h3b_razoes_teste` |
-| Resultados: subgrupos | idade, sexo, trimestre | 05, 10 | `05_subgrupos_modelo_principal`, `fig_subgrupos` |
-| Resultados: mapa de vazamento | todos os campos da ficha | 11 | `mapa_vazamento/.../01_mapa_vazamento_campos`, `fig_mapa_vazamento` |
-| Resultados: limiares e curva de decisão | quanto mexe cada número fixado | 12 | `limiares_decisao/.../05_tabela_limiares_projeto`, `fig_curva_decisao` |
-| Discussão | contribuição dos atributos (SHAP); sensibilidade da busca (k-fold) | 07, 08 | `explicabilidade/`, `sensibilidade_kfold/` |
-| Discussão (se entrar) | carga epidêmica × qualidade da notificação | 13 | `carga_epidemica/` |
+| Base de Dados | coleta (download, SHA-256), coorte, fluxograma (Figura 1), variáveis e ausência por classe (Tabela 2) | 01 | `01_fluxograma`, `01_ausencia_por_classificacao_final` |
+| Modelo e Métodos: partição, amostragem e modelos | partição temporal, amostragem 1:10 com pesos, modelos, busca e hiperparâmetros (Tabela 4) | 01, 02–04 | `01_resumo_particoes`, `04_h4_validacao_custo` |
+| Modelo e Métodos: hipóteses, métricas e protocolo | seleção congelada, limiar, acessos ao teste, auditoria | 04, 06 | `selecao_congelada.json`, `acessos_teste.log` |
+| Modelo e Métodos: análises exploratórias | SHAP, k-fold, triagem de atributos extras (B1+) | 07, 08, 09 | `explicabilidade/`, `sensibilidade_kfold/`, `atributos_extras/` |
+| Resultados: H1, H2, H4 e controles (Tabela 3) | AUC-ROC no teste e contrastes com IC | 05, 10 | `05_teste_auc_ic_contrastes`, `05_teste_resumo_sementes`, `05_controle_rotulos_embaralhados` |
+| Resultados: H3 | calibração, VPP, alertas por óbito, razões de amostragem | 05, 04 | `05_h3a_calibracao_modelos`, `05_h3b_razoes_teste` |
+| Resultados: limiar de operação e subgrupos | idade, sexo, trimestre; sensibilidade do limiar e curva de decisão | 05, 12 | `05_subgrupos_modelo_principal`, `01_sensibilidade_limiar`, `02_curva_decisao_por_1000` |
+| Resultados: análises exploratórias | SHAP, k-fold, B1+ | 07, 08, 09 | `01_importancia_global`, `02_comparacao_escolhas`, `07_bootstrap_b1mais_menos_b1` |
+| Discussão e Limitações (Tabela 5) | mapa de vazamento, limiares do projeto, carga epidêmica | 11, 12, 13 | `mapa_vazamento/`, `05_tabela_limiares_projeto`, `carga_epidemica/` |
+
+A pasta `artigo/` guarda materiais de apoio do texto (itens TRIPOD+AI, tabela de decisões e limitações,
+fluxograma em TikZ, Métodos e a lista de referências com DOI). O texto completo do artigo fica no Overleaf;
+os PDFs das referências ficam fora do repositório (direitos autorais).
 
 ## Onde rodar
 
@@ -167,6 +193,8 @@ Acurácia não é reportada; a PR-AUC deve ser comparada com a prevalência (val
 - Base anterior a 2014 usa outra classificação (1–4); o 01 emite alerta.
 
 ## Sensibilidade
+
+Opções previstas no código, **não executadas** neste trabalho (declarado nas limitações do artigo):
 
 - `evolucao4_como_obito=True` (óbitos em investigação como óbito) → novo experimento.
 - `agravo="chikungunya"` → experimento separado.
