@@ -208,3 +208,15 @@ inicial do DBF (uma vez só) e o Random Forest/MLP com até 200 mil linhas de tr
 
 > Prova de conceito acadêmica, não escore clínico. Não publicar dados de linha nem identificadores.
 > `resultados/`, `cache/` e `dados_sinteticos/` não devem ir para repositório público.
+
+## Licença
+
+- **Código** (`sinan_ia.py`, `config_projeto.py`, `tests/` e o código dos notebooks): licença MIT, no arquivo
+  [`LICENSE`](LICENSE).
+- **Textos, figuras e resultados agregados** (`artigo/`, `proveniencia/`, este README e as saídas dos notebooks):
+  Creative Commons Atribuição 4.0 Internacional ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br)).
+- **Dados:** os microdados do SINAN não fazem parte do repositório. São obtidos no DATASUS e seguem as condições de
+  uso dessa fonte; a licença acima não se estende a eles.
+
+Autores: Renata Santos, Mateus Rangel e Antonio Augusto Fernandes (UNIRIO, 2026). A licença foi acrescentada em
+09/12/2026, depois da tag de entrega `entrega-final`; o código e os resultados são os mesmos dessa tag.
